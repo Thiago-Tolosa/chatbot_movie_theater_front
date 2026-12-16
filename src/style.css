@@ -268,7 +268,7 @@ body::before {
   place-items: center;
 }
 .icon-button:hover { background: var(--bubble); }
-.chat-theme { display: none; }
+.chat-header .theme-button { display: none; }
 .finish-button, .send-button, .retry-button {
   font-size: .875rem;
   font-weight: 750;
@@ -407,9 +407,20 @@ body::before {
   box-shadow: 0 1rem 5rem #11070475;
 }
 .confirmation::backdrop { background: #1a0d0ac0; }
+.confirmation-mark {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-bottom: .75rem;
+  border-radius: 50%;
+  color: var(--red);
+  background: var(--bubble);
+}
+.confirmation-mark svg { width: 1.55rem; height: 1.55rem; transform: rotate(-12deg); }
 .confirmation h2 { font-family: var(--display); }
-.confirmation p { margin: .65rem 0 1.35rem; line-height: 1.45; }
-.confirmation-actions { display: flex; justify-content: flex-end; gap: .55rem; }
+.confirmation p { margin: .65rem 0 1.35rem; color: var(--muted); line-height: 1.45; }
+.confirmation-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .55rem; }
 
 @keyframes arrive { from { opacity: .25; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes chat-in { from { opacity: .25; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
@@ -436,7 +447,7 @@ body::before {
   .site.chat-open .stage-right { flex: 1; min-height: 0; width: 100%; }
   .chat { height: 100%; border: 0; border-radius: 0; box-shadow: none; }
   .chat-header { min-height: 4.05rem; padding-top: max(.5rem, env(safe-area-inset-top)); }
-  .chat-theme { display: inline-grid; }
+  .chat-header .theme-button { display: inline-flex; }
   .composer { padding-bottom: max(.8rem, env(safe-area-inset-bottom)); }
 }
 
