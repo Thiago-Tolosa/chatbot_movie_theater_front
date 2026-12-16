@@ -4,6 +4,12 @@ O **Guia do CineClub** ajuda visitantes de um cinema de rua fictício a conhecer
 
 O frontend usa React, TypeScript e Vite. A busca na base de conhecimento e a geração das respostas ficam no [backend Java com Spring Boot](https://github.com/Thiago-Tolosa/semantic_chatbot_api).
 
+## Demonstração
+
+[![Demo online](https://img.shields.io/badge/demo-online-success)](https://cineclub-indie-frontend.vercel.app/)
+
+Acesse a aplicação publicada na Vercel: [**CineClub Indie — abrir demonstração**](https://cineclub-indie-frontend.vercel.app/).
+
 ## Organização do código
 
 - `src/App.tsx`: composição da página, tema e abertura do chat.
