@@ -359,6 +359,18 @@ body::before {
 .typing-dot { width: .45rem; height: .45rem; background: var(--red); border-radius: 50%; animation: pulse 1.2s ease-in-out infinite; }
 .composer { border-top: 1px solid var(--border); padding: .8rem clamp(.8rem, 2vw, 1.55rem); background-color: var(--paper-deep); }
 .composer form { display: flex; gap: .5rem; align-items: flex-end; }
+.rate-limit-notice {
+  margin-bottom: .55rem;
+  padding: .65rem .8rem;
+  border: 1px solid var(--border);
+  border-inline-start: .2rem solid var(--red);
+  border-radius: .38rem;
+  background: var(--bubble);
+  color: var(--ink);
+  font-size: .875rem;
+  line-height: 1.4;
+}
+.rate-limit-notice p + p, .rate-limit-notice .retry-button { margin-top: .35rem; }
 .first-reply-notice {
   color: var(--muted);
   font-size: .82rem;
