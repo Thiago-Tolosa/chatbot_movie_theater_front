@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { askCineClub } from '../api';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { askCineClub, RateLimitError } from '../api';
 import type { Message } from '../types';
 import { Icon } from './Icon';
 import { MessageBubble } from './MessageBubble';
@@ -10,11 +10,96 @@ const MAX_TEXT = 4000;
 const suggestions = ['Como funciona a Sessão Secreta?', 'Qual plano inclui filmes em 35 mm?', 'O que posso perguntar?'];
 
 type Props = { onClose: () => void; dark: boolean; onToggleTheme: () => void };
+type Cooldown = { question: string; error: RateLimitError; autoRetry: boolean };
+
 export function ChatPanel({ onClose, dark, onToggleTheme }: Props) {
-  const [messages, setMessages] = useState<Message[]>([]); const [draft, setDraft] = useState(''); const [busy, setBusy] = useState(false); const [failed, setFailed] = useState<string | null>(null); const transcript = useRef<HTMLDivElement>(null); const title = useRef<HTMLHeadingElement>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState('O Guia está indisponível agora.');
+  const [cooldown, setCooldown] = useState<Cooldown | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const request = useRef<AbortController | null>(null);
+  const blockedUntil = useRef(0);
+  const transcript = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => { title.current?.focus(); }, []);
   useEffect(() => { const el = transcript.current; if (el) el.scrollTop = el.scrollHeight; }, [messages, busy]);
-  async function send(question = draft, retry = false) { const text = question.trim(); if (!text || busy) return; const history = messages.slice(0, retry ? -1 : undefined).slice(-MAX_HISTORY).map(m => ({ ...m, text: m.text.slice(0, MAX_TEXT) })); if (!retry) { setMessages(m => [...m, { role: 'visitor', text }]); setDraft(''); } setBusy(true); setFailed(null); const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 75000); try { const answer = await askCineClub(text, history, controller.signal); setMessages(m => [...m, { role: 'bot', text: answer }]); } catch { setFailed(text); } finally { clearTimeout(timeout); setBusy(false); } }
+  useEffect(() => () => {
+    const pending = request.current;
+    request.current = null;
+    pending?.abort();
+  }, []);
+
+  async function send(question = draft, retry = false, autoRetry = false) {
+    const text = question.trim();
+    if (!text || request.current || Date.now() < blockedUntil.current) return;
+
+    const previousMessages = retry ? messages.slice(0, -1) : messages;
+    const history = previousMessages.slice(-MAX_HISTORY).map(message => ({
+      ...message, text: message.text.slice(0, MAX_TEXT),
+    }));
+
+    if (!retry) {
+      setMessages(current => [...current, { role: 'visitor', text }]);
+      setDraft('');
+    } else {
+      setDraft(current => current.trim() === text ? '' : current);
+    }
+    setBusy(true);
+    setFailed(null);
+    setCooldown(null);
+    const controller = new AbortController();
+    request.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 75000);
+
+    try {
+      const answer = await askCineClub(text, history, controller.signal);
+      if (request.current === controller) {
+        setMessages(current => [...current, { role: 'bot', text: answer }]);
+      }
+    } catch (error) {
+      if (request.current !== controller) return;
+      if (error instanceof RateLimitError) {
+        blockedUntil.current = error.retryAt;
+        setSecondsLeft(Math.max(0, Math.ceil((error.retryAt - Date.now()) / 1000)));
+        setDraft(current => current || text);
+        setCooldown({ question: text, error, autoRetry: !autoRetry });
+      } else {
+        setErrorMessage(error instanceof Error ? error.message : 'O Guia está indisponível agora.');
+        setFailed(text);
+      }
+    } finally {
+      clearTimeout(timeout);
+      if (request.current === controller) {
+        request.current = null;
+        setBusy(false);
+      }
+    }
+  }
+
+  const retryAfterCooldown = useEffectEvent((question: string) => {
+    void send(question, true, true);
+  });
+
+  useEffect(() => {
+    if (!cooldown) return;
+    let timer: ReturnType<typeof setTimeout>;
+
+    function tick(entry: Cooldown) {
+      const remaining = Math.max(0, entry.error.retryAt - Date.now());
+      setSecondsLeft(Math.ceil(remaining / 1000));
+      if (remaining > 0) {
+        timer = setTimeout(() => tick(entry), Math.min(remaining, 1000));
+      } else if (entry.autoRetry) {
+        retryAfterCooldown(entry.question);
+      }
+    }
+
+    timer = setTimeout(() => tick(cooldown), 0);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
   const confirmation = useRef<HTMLDialogElement>(null);
   const hasBotReply = messages.some(message => message.role === 'bot');
 
@@ -50,7 +135,7 @@ export function ChatPanel({ onClose, dark, onToggleTheme }: Props) {
           <section className="suggestions">
             <h3>Por onde começar?</h3>
             {suggestions.map(suggestion => (
-              <button className="suggestion" key={suggestion} onClick={() => send(suggestion)}>
+              <button className="suggestion" key={suggestion} disabled={busy || cooldown !== null} onClick={() => send(suggestion)}>
                 {suggestion}
               </button>
             ))}
@@ -73,8 +158,20 @@ export function ChatPanel({ onClose, dark, onToggleTheme }: Props) {
         )}
         {failed && (
           <div className="send-error">
-            <p role="alert">O Guia está indisponível agora.</p>
-            <button className="retry-button" onClick={() => send(failed, true)}>Tentar de novo</button>
+            <p role="alert">{errorMessage}</p>
+            <button className="retry-button" disabled={busy} onClick={() => send(failed, true)}>Tentar de novo</button>
+          </div>
+        )}
+        {cooldown && (
+          <div className="rate-limit-notice">
+            <p role="status">{cooldown.error.message}</p>
+            {secondsLeft > 0 ? (
+              <p>Aguarde <strong>{secondsLeft} s</strong>{cooldown.autoRetry && ' para o reenvio automático'}.</p>
+            ) : !cooldown.autoRetry && (
+              <button type="button" className="retry-button" disabled={busy} onClick={() => send(cooldown.question, true)}>
+                Tentar de novo
+              </button>
+            )}
           </div>
         )}
         <form onSubmit={event => { event.preventDefault(); void send(); }}>
@@ -83,12 +180,13 @@ export function ChatPanel({ onClose, dark, onToggleTheme }: Props) {
             id="message-input"
             aria-describedby={hasBotReply ? undefined : 'first-reply-notice'}
             value={draft}
+            readOnly={cooldown !== null}
             onChange={event => setDraft(event.target.value)}
             placeholder="Escreva sua pergunta…"
             rows={1}
             maxLength={2000}
           />
-          <button className="send-button" type="submit" disabled={busy || !draft.trim()}>Enviar</button>
+          <button className="send-button" type="submit" disabled={busy || cooldown !== null || !draft.trim()}>Enviar</button>
         </form>
       </div>
 
