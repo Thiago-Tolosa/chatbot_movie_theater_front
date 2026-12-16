@@ -410,7 +410,12 @@ body::before {
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
 
 @media (max-width: 53rem) {
-  body::before { background-size: auto 100%; }
+  body::before {
+    /* Preserva os detalhes dos quatro cantos em telas estreitas. */
+    background: none;
+    border-image: url('/assets/fundo-cineclub.jpg') 335 250 340 225 fill /
+      min(37vw, 10rem) min(27vw, 7.5rem) min(37vw, 10rem) min(25vw, 6.75rem) stretch;
+  }
   .site { width: min(100%, 38rem); }
   .masthead { min-height: 4.25rem; }
   .stage { grid-template-columns: minmax(0, 1fr); gap: 2rem; padding-block: 2.5rem; }
