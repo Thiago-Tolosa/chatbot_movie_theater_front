@@ -359,6 +359,12 @@ body::before {
 .typing-dot { width: .45rem; height: .45rem; background: var(--red); border-radius: 50%; animation: pulse 1.2s ease-in-out infinite; }
 .composer { border-top: 1px solid var(--border); padding: .8rem clamp(.8rem, 2vw, 1.55rem); background-color: var(--paper-deep); }
 .composer form { display: flex; gap: .5rem; align-items: flex-end; }
+.first-reply-notice {
+  color: var(--muted);
+  font-size: .82rem;
+  line-height: 1.35;
+  margin-bottom: .55rem;
+}
 .composer textarea {
   display: block;
   flex: 1;
